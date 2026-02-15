@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Countless Night — Sahraysvf</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Lato:wght@100;300&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #060810;
+      overflow: hidden;
+      cursor: none;
+      font-family: 'Cormorant Garamond', serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100vw; height: 100vh;
+    }
+
+    #cursor {
+      position: fixed;
+      width: 6px; height: 6px;
+      border: 1px solid rgba(210, 60, 150, 0.6);
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      z-index: 9999;
+    }
+
+    /* Poem — centered */
+    #poem {
+      position: fixed;
+      top: 50%;
+      right: 6vw;
+      transform: translateY(-50%);
+      z-index: 100;
+      pointer-events: none;
+      width: min(420px, 90vw);
+      animation: fadeUp 2s ease 0.5s both;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(calc(-50% + 16px)); }
+      to   { opacity: 1; transform: translateY(-50%); }
+    }
+
+    #poem p {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(13px, 1.6vw, 16px);
+      font-weight: 300;
+      line-height: 2;
+      color: rgba(240, 235, 250, 0.7);
+      letter-spacing: 0.03em;
+    }
+
+    #poem .pink  { color: rgba(225, 70, 160, 0.95); font-style: italic; }
+    #poem .big   { color: rgba(225, 70, 160, 0.95); font-weight: 400; font-size: 1.1em; }
+    #poem .quote {
+      display: block;
+      margin: 10px 0;
+      font-style: italic;
+      font-size: 1.05em;
+      color: rgba(225, 70, 160, 0.85);
+      letter-spacing: 0.04em;
+    }
+    #poem .stagger {
+      display: flex;
+      flex-direction: column;
+      padding-left: 8px;
+    }
+    #poem .stagger span { line-height: 1.7; }
+    #poem .stagger span:nth-child(2) { padding-left: 16px; font-weight: 400; }
+    #poem .stagger span:nth-child(3) { padding-left: 32px; }
+    #poem .stagger span:nth-child(4) { padding-left: 20px; }
+
+    #poem .author {
+      display: block;
+      margin-top: 18px;
+      font-style: italic;
+      font-size: clamp(10px, 1.2vw, 12px);
+      letter-spacing: 0.25em;
+      color: rgba(225, 70, 160, 0.4);
+    }
+
+    /* Hint */
+    #hint {
+      position: fixed;
+      top: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Lato', sans-serif;
+      font-weight: 100;
+      font-size: 10px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.15);
+      z-index: 100;
+      pointer-events: none;
+      animation: fadeHint 7s ease forwards;
+    }
+
+    @keyframes fadeHint {
+      0%   { opacity: 0; }
+      15%  { opacity: 1; }
+      75%  { opacity: 1; }
+      100% { opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="canvas-container"></div>
+<div id="hint">move to stir the night · click to wish</div>
+
+<div id="poem">
+  <p>
+    I remember the countless nights I <span class="pink">prayed</span> for moments like this
+  </p>
+  <p style="margin-top:10px">
+    Only to stand here and act as if all the things I've done
+    to reach this moment was not that <span class="big">BIG</span> of a deal
+  </p>
+  <p style="margin-top:10px">In the same breath I say</p>
+  <span class="quote">"I haven't done enough"</span>
+  <div class="stagger">
+    <span>How</span>
+    <span>Noble</span>
+    <span>of</span>
+    <span>me</span>
+  </div>
+  <span class="author">— Sahraysvf</span>
+</div>
+
+<script>
+const sketch = (p) => {
+
+  let stars      = [];
+  let shooters   = [];
+  let time       = 0;
+  const NUM_STARS = 280;
+
+  const cursorEl = document.getElementById('cursor');
+
+  // ── STAR ─────────────────────────────────────────────────
+  class Star {
+    constructor(x, y, fromClick) {
+      this.x       = x  ?? p.random(p.width);
+      this.y       = y  ?? p.random(p.height);
+      this.baseR   = p.random(0.3, 1.3);
+      this.r       = this.baseR;
+      this.phase   = p.random(p.TWO_PI);
+      this.speed   = p.random(0.4, 2.2);
+      this.twinkleAmp = p.random(0.2, 0.5);
+      this.pink    = p.random() > 0.82;
+      this.alpha   = p.random(100, 200);
+      this.life    = fromClick ? 1.0 : null;
+      this.decay   = fromClick ? p.random(0.004, 0.009) : 0;
+      this.vx      = fromClick ? p.random(-0.3, 0.3) : 0;
+      this.vy      = fromClick ? p.random(-0.4, 0.1)  : 0;
+      this.isBig   = false;
+    }
+
+    update() {
+      // Twinkle
+      const t   = p.frameCount * 0.02 * this.speed + this.phase;
+      this.r    = this.baseR * (1 + Math.sin(t) * this.twinkleAmp * 0.5);
+      this.alpha = p.map(Math.sin(t), -1, 1,
+        this.isBig ? 160 : 60,
+        this.isBig ? 255 : 220
+      );
+
+      // Click stars drift
+      if (this.life !== null) {
+        this.x    += this.vx;
+        this.y    += this.vy;
+        this.life -= this.decay;
+        this.alpha *= this.life;
+      }
+    }
+
+    draw() {
+      const a = this.life !== null ? this.alpha * this.life : this.alpha;
+      p.noStroke();
+
+      if (this.pink) {
+        p.fill(235, 120, 185, a);
+      } else {
+        p.fill(255, 245, 240, a);
+      }
+      p.circle(this.x, this.y, this.r * 2);
+    }
+
+    isDead() {
+      return this.life !== null && this.life <= 0;
+    }
+  }
+
+  // ── SHOOTING STAR ─────────────────────────────────────
+  class Shooter {
+    constructor() {
+      this.x     = p.random(p.width  * 0.1, p.width  * 0.7);
+      this.y     = p.random(p.height * 0.05, p.height * 0.4);
+      this.vx    = p.random(4, 9);
+      this.vy    = p.random(1, 3.5);
+      this.len   = p.random(60, 130);
+      this.life  = 1.0;
+      this.decay = p.random(0.025, 0.05);
+      this.pink  = p.random() > 0.5;
+    }
+
+    update() { this.x += this.vx; this.y += this.vy; this.life -= this.decay; }
+
+    draw() {
+      const a = this.life * 200;
+      const c = this.pink ? [225, 70, 160] : [255, 245, 235];
+      p.stroke(c[0], c[1], c[2], a);
+      p.strokeWeight(1.2);
+      p.line(this.x, this.y, this.x - this.vx * (this.len / 8), this.y - this.vy * (this.len / 8));
+      // Head glow
+      p.noStroke();
+      p.fill(c[0], c[1], c[2], a * 0.8);
+      p.circle(this.x, this.y, 3);
+    }
+
+    isDead() { return this.life <= 0; }
+  }
+
+  // ── SETUP ─────────────────────────────────────────────
+  p.setup = () => {
+    const cnv = p.createCanvas(p.windowWidth, p.windowHeight);
+    cnv.parent('canvas-container');
+
+    for (let i = 0; i < NUM_STARS; i++) {
+      stars.push(new Star());
+    }
+  };
+
+  // ── DRAW ──────────────────────────────────────────────
+  p.draw = () => {
+    time += 0.01;
+
+    // Deep night sky background
+    p.background(6, 8, 16);
+
+
+
+    // Stars
+    stars = stars.filter(s => !s.isDead());
+    for (const s of stars) { s.update(); s.draw(); }
+
+    // Mouse: stir nearby stars
+    stirStars();
+
+    // Refill permanent stars
+    while (stars.filter(s => s.life === null).length < NUM_STARS) {
+      stars.push(new Star());
+    }
+
+    cursorEl.style.left = p.mouseX + 'px';
+    cursorEl.style.top  = p.mouseY + 'px';
+  };
+
+  // ── STIR STARS ON MOUSE MOVE ──────────────────────────
+  function stirStars() {}
+
+  // ── CLICK — wish upon a star ───────────────────────────
+  p.mousePressed = () => {
+    // Burst of stars
+    const burst = Math.floor(p.random(12, 22));
+    for (let i = 0; i < burst; i++) {
+      stars.push(new Star(
+        p.mouseX + p.random(-60, 60),
+        p.mouseY + p.random(-60, 60),
+        true
+      ));
+    }
+
+  };
+
+  p.windowResized = () => {
+    p.resizeCanvas(p.windowWidth, p.windowHeight);
+  };
+};
+
+new p5(sketch);
+</script>
+</body>
+</html>
